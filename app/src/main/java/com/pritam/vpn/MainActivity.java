@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
+import android.graphics.drawable.Drawable;
 import android.content.res.ColorStateList;
 
 public class MainActivity extends Activity {
@@ -66,10 +67,11 @@ public class MainActivity extends Activity {
         scroll.addView(root);
 
         // Brand
-        TextView logo = text("P", 30, BG, true);
-        logo.setBackground(shape(CYAN, 50));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.pritam_vpn_logo);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams lp =
-            new LinearLayout.LayoutParams(dp(62), dp(62));
+            new LinearLayout.LayoutParams(dp(110), dp(110));
         lp.gravity = Gravity.CENTER;
         root.addView(logo, lp);
 
