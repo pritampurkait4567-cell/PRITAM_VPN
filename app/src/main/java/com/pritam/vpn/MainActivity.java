@@ -4,49 +4,109 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.*;
+import android.content.res.ColorStateList;
 
 public class MainActivity extends Activity {
 
-    int bg = Color.rgb(5, 13, 31);
-    int cyan = Color.rgb(0, 220, 255);
+    final int BG = Color.rgb(5, 12, 29);
+    final int CARD = Color.rgb(13, 27, 49);
+    final int CYAN = Color.rgb(0, 220, 255);
+    final int WHITE = Color.WHITE;
+    final int MUTED = Color.rgb(155, 174, 198);
 
-    TextView makeText(String value, int size, int color) {
+    int dp(float v) {
+        return (int)(v * getResources().getDisplayMetrics().density);
+    }
+
+    GradientDrawable shape(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        return d;
+    }
+
+    TextView text(String value, int size, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(value);
         t.setTextSize(size);
         t.setTextColor(color);
         t.setGravity(Gravity.CENTER);
+        if (bold) t.setTypeface(null, Typeface.BOLD);
         return t;
+    }
+
+    LinearLayout card() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(dp(18), dp(17), dp(18), dp(17));
+        l.setBackground(shape(CARD, 20));
+        return l;
+    }
+
+    void space(LinearLayout parent, int height) {
+        View v = new View(this);
+        parent.addView(v, new LinearLayout.LayoutParams(1, dp(height)));
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(BG);
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(24, 35, 24, 24);
-        root.setBackgroundColor(bg);
+        root.setPadding(dp(22), dp(28), dp(22), dp(25));
+        scroll.addView(root);
 
-        TextView title = makeText("PRITAM VPN", 30, cyan);
-        title.setTypeface(null, Typeface.BOLD);
+        // Brand
+        TextView logo = text("P", 30, BG, true);
+        logo.setBackground(shape(CYAN, 50));
+        LinearLayout.LayoutParams lp =
+            new LinearLayout.LayoutParams(dp(62), dp(62));
+        lp.gravity = Gravity.CENTER;
+        root.addView(logo, lp);
+
+        space(root, 12);
+
+        TextView title = text("PRITAM VPN", 29, CYAN, true);
         root.addView(title);
 
-        TextView subtitle = makeText(
-            "SECURE • PRIVATE • WIREGUARD", 12, Color.LTGRAY);
+        TextView subtitle =
+            text("SECURE  •  PRIVATE  •  WIREGUARD", 11, MUTED, true);
         root.addView(subtitle);
 
-        TextView status = makeText(
-            "SERVER NOT CONFIGURED", 15, Color.YELLOW);
-        status.setPadding(0, 45, 0, 25);
-        root.addView(status);
+        space(root, 28);
 
-        TextView selectLabel = makeText(
-            "SELECT SERVER LOCATION", 15, Color.WHITE);
-        root.addView(selectLabel);
+        // Connection status
+        LinearLayout statusCard = card();
+        statusCard.addView(
+            text("CONNECTION STATUS", 12, MUTED, true));
+        space(statusCard, 12);
+        statusCard.addView(
+            text("●  SERVER NOT CONFIGURED", 17,
+                Color.rgb(255, 210, 75), true));
+        space(statusCard, 5);
+        statusCard.addView(
+            text("Configure a real server to connect",
+                12, MUTED, false));
+
+        root.addView(statusCard,
+            new LinearLayout.LayoutParams(-1, -2));
+
+        space(root, 20);
+
+        // Server selection
+        LinearLayout serverCard = card();
+        serverCard.addView(
+            text("SELECT SERVER LOCATION", 13, WHITE, true));
+        space(serverCard, 12);
 
         String[] countries = {
             "India", "United States", "United Kingdom",
@@ -61,31 +121,67 @@ public class MainActivity extends Activity {
         adapter.setDropDownViewResource(
             android.R.layout.simple_spinner_dropdown_item);
         spinner.setAdapter(adapter);
-        root.addView(spinner);
+        serverCard.addView(spinner);
 
+        root.addView(serverCard,
+            new LinearLayout.LayoutParams(-1, -2));
+
+        space(root, 20);
+
+        // Connect button
         Button connect = new Button(this);
         connect.setText("CONNECT");
-        connect.setTextColor(Color.BLACK);
+        connect.setTextSize(16);
+        connect.setTypeface(null, Typeface.BOLD);
+        connect.setTextColor(BG);
         connect.setBackgroundTintList(
-            android.content.res.ColorStateList.valueOf(cyan));
+            ColorStateList.valueOf(CYAN));
 
-        LinearLayout.LayoutParams params =
-            new LinearLayout.LayoutParams(
-                -1, -2);
-        params.setMargins(0, 35, 0, 15);
-        root.addView(connect, params);
+        root.addView(connect,
+            new LinearLayout.LayoutParams(-1, dp(56)));
 
         connect.setOnClickListener(v ->
             Toast.makeText(this,
-                "WireGuard server configuration is required.",
+                "WireGuard server configuration required.",
                 Toast.LENGTH_LONG).show()
         );
 
-        TextView footer = makeText(
-            "Your private connection starts here.",
-            13, Color.LTGRAY);
-        root.addView(footer);
+        space(root, 22);
 
-        setContentView(root);
+        // Feature cards
+        TextView featureTitle =
+            text("YOUR VPN FEATURES", 13, WHITE, true);
+        root.addView(featureTitle);
+        space(root, 12);
+
+        LinearLayout features = new LinearLayout(this);
+        features.setOrientation(LinearLayout.HORIZONTAL);
+
+        String[] featureNames = {
+            "WIREGUARD", "PRIVATE", "SECURE"
+        };
+
+        for (String name : featureNames) {
+            TextView item = text(name, 10, CYAN, true);
+            item.setBackground(shape(CARD, 13));
+            LinearLayout.LayoutParams p =
+                new LinearLayout.LayoutParams(0, dp(48), 1);
+            p.setMargins(dp(3), 0, dp(3), 0);
+            features.addView(item, p);
+        }
+
+        root.addView(features);
+
+        space(root, 25);
+
+        root.addView(text(
+            "PRITAM VPN  •  VERSION 1.0",
+            11, MUTED, true));
+
+        root.addView(text(
+            "Your private connection starts here.",
+            12, MUTED, false));
+
+        setContentView(scroll);
     }
 }
