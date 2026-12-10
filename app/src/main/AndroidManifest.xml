@@ -2,6 +2,8 @@
     <uses-permission android:name="android.permission.INTERNET"/>
 
     <application
+        android:icon="@drawable/pritam_vpn_logo"
+        android:roundIcon="@drawable/pritam_vpn_logo"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:label="PRITAM VPN"
         android:usesCleartextTraffic="false">
