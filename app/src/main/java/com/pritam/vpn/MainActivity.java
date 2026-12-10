@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Intent;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import com.wireguard.config.Config;
 import com.wireguard.android.backend.Tunnel;
 import android.os.Bundle;
@@ -24,6 +26,7 @@ public class MainActivity extends Activity {
     final int WHITE = Color.WHITE;
     final int MUTED = Color.rgb(155, 174, 198);
     private static final int VPN_REQUEST_CODE = 910;
+    private static final int CONFIG_PICK_REQUEST_CODE = 911;
     private WireGuardEngine wireGuardEngine;
     private Button connectButton;
     private boolean tunnelUp = false;
@@ -154,6 +157,16 @@ public class MainActivity extends Activity {
         connectButton = connect;
         connect.setOnClickListener(v -> handleVpnButton());
 
+        Button importButton = new Button(this);
+        importButton.setText("IMPORT CONFIG");
+        importButton.setTextSize(15);
+        importButton.setTypeface(null, Typeface.BOLD);
+        importButton.setTextColor(CYAN);
+        importButton.setBackgroundTintList(ColorStateList.valueOf(CARD));
+        root.addView(importButton,
+            new LinearLayout.LayoutParams(-1, dp(52)));
+        importButton.setOnClickListener(v -> pickWireGuardConfig());
+
         space(root, 22);
 
         // Feature cards
@@ -258,10 +271,66 @@ public class MainActivity extends Activity {
         };
     }
 
+
+    private void pickWireGuardConfig() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, CONFIG_PICK_REQUEST_CODE);
+    }
+
+    private void importWireGuardConfig(android.net.Uri uri) {
+        File temp = new File(getFilesDir(), "wireguard.tmp");
+        File target = new File(getFilesDir(), "wireguard.conf");
+
+        try (
+            InputStream input = getContentResolver().openInputStream(uri);
+            FileOutputStream output = new FileOutputStream(temp)
+        ) {
+            if (input == null) throw new Exception("Cannot open selected file");
+
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                output.write(buffer, 0, count);
+            }
+        } catch (Exception e) {
+            temp.delete();
+            Toast.makeText(this, "Import failed: " + e.getMessage(),
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        try (FileInputStream input = new FileInputStream(temp)) {
+            Config.parse(input);
+
+            if (target.exists()) target.delete();
+            if (!temp.renameTo(target)) {
+                throw new Exception("Could not save configuration");
+            }
+
+            Toast.makeText(this, "WireGuard config imported successfully",
+                Toast.LENGTH_LONG).show();
+
+        } catch (Exception e) {
+            temp.delete();
+            Toast.makeText(this, "Invalid WireGuard config: " + e.getMessage(),
+                Toast.LENGTH_LONG).show();
+        }
+    }
+
     @Override
     protected void onActivityResult(
             int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == CONFIG_PICK_REQUEST_CODE) {
+            if (resultCode == RESULT_OK && data != null
+                    && data.getData() != null) {
+                importWireGuardConfig(data.getData());
+            }
+            return;
+        }
 
         if (requestCode == VPN_REQUEST_CODE) {
             if (resultCode == RESULT_OK) {
