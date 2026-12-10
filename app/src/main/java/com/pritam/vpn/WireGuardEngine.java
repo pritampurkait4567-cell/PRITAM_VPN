@@ -2,6 +2,7 @@ package com.pritam.vpn;
 
 import android.content.Context;
 import android.content.Intent;
+import android.net.VpnService;
 
 import com.wireguard.android.backend.GoBackend;
 import com.wireguard.android.backend.Tunnel;
@@ -17,9 +18,12 @@ public final class WireGuardEngine {
         void onStateChanged(Tunnel.State state);
     }
 
+    private final Context context;
     private final GoBackend backend;
     private final ExecutorService worker =
             Executors.newSingleThreadExecutor();
+
+    private volatile Listener listener;
 
     private final Tunnel tunnel = new Tunnel() {
         @Override
@@ -29,32 +33,20 @@ public final class WireGuardEngine {
 
         @Override
         public void onStateChange(State state) {
-            if (listener != null) {
-                listener.onStateChanged(state);
+            Listener callback = listener;
+            if (callback != null) {
+                callback.onStateChanged(state);
             }
         }
     };
 
-    private Listener listener;
-
     public WireGuardEngine(Context context) {
-        backend = new GoBackend(context.getApplicationContext());
+        this.context = context.getApplicationContext();
+        this.backend = new GoBackend(this.context);
     }
 
     public Intent prepareVpn() {
-        return GoBackend.VpnService.prepare(
-                getContext()
-        );
-    }
-
-    private Context context;
-
-    private Context getContext() {
-        return context;
-    }
-
-    public void initialize(Context context) {
-        this.context = context.getApplicationContext();
+        return VpnService.prepare(context);
     }
 
     public void connect(Config config, Listener callback) {
@@ -68,14 +60,10 @@ public final class WireGuardEngine {
                         config
                 );
 
-                if (listener != null) {
-                    listener.onResult(true, "WireGuard started");
-                }
+                notifyResult(true, "WireGuard started");
 
             } catch (Exception e) {
-                if (listener != null) {
-                    listener.onResult(false, e.getMessage());
-                }
+                notifyResult(false, String.valueOf(e.getMessage()));
             }
         });
     }
@@ -91,15 +79,22 @@ public final class WireGuardEngine {
                         null
                 );
 
-                if (listener != null) {
-                    listener.onResult(true, "Disconnected");
-                }
+                notifyResult(true, "Disconnected");
 
             } catch (Exception e) {
-                if (listener != null) {
-                    listener.onResult(false, e.getMessage());
-                }
+                notifyResult(false, String.valueOf(e.getMessage()));
             }
         });
+    }
+
+    private void notifyResult(boolean success, String message) {
+        Listener callback = listener;
+        if (callback != null) {
+            callback.onResult(success, message);
+        }
+    }
+
+    public void shutdown() {
+        worker.shutdown();
     }
 }

@@ -1,6 +1,11 @@
 package com.pritam.vpn;
 
 import android.app.Activity;
+import android.content.Intent;
+import java.io.File;
+import java.io.FileInputStream;
+import com.wireguard.config.Config;
+import com.wireguard.android.backend.Tunnel;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -18,6 +23,10 @@ public class MainActivity extends Activity {
     final int CYAN = Color.rgb(0, 220, 255);
     final int WHITE = Color.WHITE;
     final int MUTED = Color.rgb(155, 174, 198);
+    private static final int VPN_REQUEST_CODE = 910;
+    private WireGuardEngine wireGuardEngine;
+    private Button connectButton;
+    private boolean tunnelUp = false;
 
     int dp(float v) {
         return (int)(v * getResources().getDisplayMetrics().density);
@@ -142,11 +151,8 @@ public class MainActivity extends Activity {
         root.addView(connect,
             new LinearLayout.LayoutParams(-1, dp(56)));
 
-        connect.setOnClickListener(v ->
-            Toast.makeText(this,
-                "WireGuard server configuration required.",
-                Toast.LENGTH_LONG).show()
-        );
+        connectButton = connect;
+        connect.setOnClickListener(v -> handleVpnButton());
 
         space(root, 22);
 
@@ -186,4 +192,86 @@ public class MainActivity extends Activity {
 
         setContentView(scroll);
     }
+
+    private void handleVpnButton() {
+        if (wireGuardEngine == null) {
+            wireGuardEngine = new WireGuardEngine(this);
+        }
+
+        if (tunnelUp) {
+            wireGuardEngine.disconnect(makeVpnListener(false));
+            return;
+        }
+
+        File file = new File(getFilesDir(), "wireguard.conf");
+
+        if (!file.isFile()) {
+            Toast.makeText(this,
+                "Server configuration is not installed yet.",
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        Intent permission = wireGuardEngine.prepareVpn();
+
+        if (permission != null) {
+            startActivityForResult(permission, VPN_REQUEST_CODE);
+        } else {
+            startTunnelFromFile();
+        }
+    }
+
+    private void startTunnelFromFile() {
+        try (FileInputStream input = new FileInputStream(
+                new File(getFilesDir(), "wireguard.conf"))) {
+
+            Config config = Config.parse(input);
+            wireGuardEngine.connect(config, makeVpnListener(true));
+
+        } catch (Exception e) {
+            Toast.makeText(this,
+                "Configuration error: " + e.getMessage(),
+                Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private WireGuardEngine.Listener makeVpnListener(boolean connecting) {
+        return new WireGuardEngine.Listener() {
+            @Override
+            public void onResult(boolean success, String message) {
+                runOnUiThread(() -> {
+                    if (success) {
+                        tunnelUp = connecting;
+                        connectButton.setText(
+                            tunnelUp ? "DISCONNECT" : "CONNECT");
+                    }
+
+                    Toast.makeText(MainActivity.this,
+                        message == null ? "VPN operation finished" : message,
+                        Toast.LENGTH_LONG).show();
+                });
+            }
+
+            @Override
+            public void onStateChanged(Tunnel.State state) {
+            }
+        };
+    }
+
+    @Override
+    protected void onActivityResult(
+            int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == VPN_REQUEST_CODE) {
+            if (resultCode == RESULT_OK) {
+                startTunnelFromFile();
+            } else {
+                Toast.makeText(this,
+                    "VPN permission was not granted.",
+                    Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
 }
